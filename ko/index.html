@@ -95,14 +95,14 @@
   <section class="install" id="install">
     <div class="wrap">
       <h2>설치하고 첫 작업 부르기</h2>
-      <p class="lead">Linux, systemd 255 이상, polkit, Rust가 필요합니다.</p>
+      <p class="lead">Linux, systemd 255 이상, polkit이 필요합니다.</p>
       <ol class="steps">
         <li>
-          <h3>빌드하고 설치합니다</h3>
+          <h3>내려받아 설치합니다</h3>
           <p>전용 유저와 권한 규칙을 만들고, 토큰을 생성해 <code>/etc/runshellwithapi/.env</code>에 저장합니다.</p>
-          <div class="block"><pre><code>git clone https://github.com/runshellwithapi/runshellwithapi-core.git
-cd runshellwithapi-core
-cargo build --release
+          <div class="block"><pre><code>curl -fLO https://github.com/runshellwithapi/runshellwithapi-core/releases/latest/download/runshellwithapi-x86_64-linux.tar.gz
+tar -xzf runshellwithapi-x86_64-linux.tar.gz
+cd runshellwithapi-x86_64-linux
 sudo bash packaging/install.sh</code></pre></div>
         </li>
         <li>

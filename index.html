@@ -95,14 +95,14 @@
   <section class="install" id="install">
     <div class="wrap">
       <h2>Install it and call your first job</h2>
-      <p class="lead">You need Linux, systemd 255 or newer, polkit and Rust.</p>
+      <p class="lead">You need Linux, systemd 255 or newer and polkit.</p>
       <ol class="steps">
         <li>
-          <h3>Build and install</h3>
+          <h3>Download and install</h3>
           <p>This creates the dedicated users and the permission rule, then generates a token in <code>/etc/runshellwithapi/.env</code>.</p>
-          <div class="block"><pre><code>git clone https://github.com/runshellwithapi/runshellwithapi-core.git
-cd runshellwithapi-core
-cargo build --release
+          <div class="block"><pre><code>curl -fLO https://github.com/runshellwithapi/runshellwithapi-core/releases/latest/download/runshellwithapi-x86_64-linux.tar.gz
+tar -xzf runshellwithapi-x86_64-linux.tar.gz
+cd runshellwithapi-x86_64-linux
 sudo bash packaging/install.sh</code></pre></div>
         </li>
         <li>
