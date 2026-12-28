@@ -19,6 +19,7 @@
     <a href="#breach">Security</a>
     <a href="#install">Install</a>
     <a href="#scope">Scope</a>
+    <a href="https://github.com/runshellwithapi/runshellwithapi-core">GitHub</a>
     <a href="ko/index.html" lang="ko" hreflang="ko">한국어</a>
   </nav>
 </header>
@@ -99,7 +100,9 @@
         <li>
           <h3>Build and install</h3>
           <p>This creates the dedicated users and the permission rule, then generates a token in <code>/etc/runshellwithapi/.env</code>.</p>
-          <div class="block"><pre><code>cargo build --release
+          <div class="block"><pre><code>git clone https://github.com/runshellwithapi/runshellwithapi-core.git
+cd runshellwithapi-core
+cargo build --release
 sudo bash packaging/install.sh</code></pre></div>
         </li>
         <li>
