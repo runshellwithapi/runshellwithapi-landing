@@ -86,6 +86,7 @@
       <div class="honest">
         <h3>What can still go wrong</h3>
         <p>An attacker could still flood systemd with start requests and disrupt the server. And if you set a job to run a Git repository’s script as root, anyone who can push to that repository is effectively root on your server. That is why jobs run as an ordinary user by default.</p>
+        <p>Whoever has the token can start your registered jobs. If it leaks, <code>rotate-token.sh</code> replaces it with one command.</p>
       </div>
     </div>
   </section>
@@ -137,6 +138,6 @@ sudo systemctl restart runshellwithapi</code></pre></div>
   </section>
 </main>
 
-<footer><div class="wrap">RunShellWithAPI. Built with Rust and Axum.</div></footer>
+<footer><div class="wrap">RunShellWithAPI. Built with Rust and Axum. Apache License 2.0.</div></footer>
 </body>
 </html>
