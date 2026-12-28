@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RunShellWithAPI: 권한은 넘기지 않고 서버 스크립트 실행하기</title>
+<meta name="description" content="curl 한 번으로 서버에 등록해 둔 스크립트를 실행합니다. API 서버는 systemd에 시작을 요청만 하고, 스크립트를 읽거나 직접 실행할 권한은 없습니다.">
+<meta name="theme-color" content="#edf1f2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23dfe6e7' d='M0 0h16v32H0z'/%3E%3Cpath fill='%230d3b30' d='M16 0h16v32H16z'/%3E%3Cpath fill='%23ffd02e' d='M7 13h18v6H7z'/%3E%3C/svg%3E">
+<link rel="alternate" hreflang="en" href="../index.html">
+<link rel="alternate" hreflang="ko" href="index.html">
+<link rel="stylesheet" href="../style.css">
+<script src="../demo.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="mark" href="#main">RunShellWithAPI</a>
+  <nav aria-label="페이지 안내">
+    <a href="#breach">보안</a>
+    <a href="#install">설치</a>
+    <a href="#scope">범위</a>
+    <a href="../index.html" lang="en" hreflang="en">English</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="intro">
+    <h1>서버 스크립트를 curl로 실행하세요. 권한은&nbsp;넘기지 않고요.</h1>
+    <p>API 서버가 할 수 있는 일은 <mark>start</mark> 요청 하나뿐입니다. 스크립트를 읽지도, 고치지도, 직접 실행하지도 못합니다. 실행은 관리자가 설정한 systemd가 맡습니다.</p>
+  </section>
+
+  <section class="demo" id="demo" data-state="idle" aria-label="동작 시뮬레이션">
+    <div class="side outside">
+      <h2>API 서버</h2>
+      <p class="who">유저 <code>runshellwithapi</code></p>
+      <div class="actions">
+        <button type="button" id="start">작업 시작</button>
+        <button type="button" id="status" class="quiet">상태 조회</button>
+      </div>
+      <pre class="wire"><code id="request">curl -X POST \
+  -H "Authorization: Bearer $TOKEN" \
+  http://127.0.0.1:8080/jobs/haproxy</code></pre>
+      <div aria-live="polite">
+        <p class="code" id="code">버튼을 누르면 응답이 나타납니다</p>
+        <pre class="wire"><code id="response">실행 중에 한 번 더 시작해 보세요.</code></pre>
+      </div>
+    </div>
+    <div class="line" aria-hidden="true"><span class="signal">start</span></div>
+    <div class="side inside">
+      <h2>systemd</h2>
+      <p class="who">유저 <code>runshellwithapi-job</code></p>
+      <p class="unit"><span class="lamp"></span><span id="unit">대기 중</span></p>
+      <ol class="script">
+        <li>git pull --ff-only</li>
+        <li>./scripts/validate.sh</li>
+        <li>bash ./scripts/install.sh</li>
+      </ol>
+      <p class="note">이 내용은 API 서버에 보이지 않습니다.</p>
+    </div>
+  </section>
+  <p class="caption">브라우저 안에서만 도는 시뮬레이션입니다. 응답 형식은 실제 API와 같습니다.</p>
+
+  <section class="film" id="video">
+    <div class="wrap">
+      <h2>27초 영상으로 보기</h2>
+      <video controls playsinline preload="none" width="1920" height="1080" poster="../video/poster.ko.jpg" src="../video/intro.ko.mp4" aria-label="소개 영상: 작업 시작, 중복 시작 거부, 뚫린 API 서버가 할 수 없는 일. 소리는 없습니다."></video>
+    </div>
+  </section>
+
+  <section class="breach" id="breach">
+    <div class="wrap">
+      <h2>API 서버가 뚫렸다고 가정하고 시험했습니다</h2>
+      <p class="lead">API 서버 계정으로 직접 공격을 시도하는 테스트입니다. Ubuntu 26.04(systemd 259)의 실제 systemd와 polkit에서 확인한 결과입니다.</p>
+      <table>
+        <thead><tr><th scope="col">공격자가 시도한 일</th><th scope="col">결과</th></tr></thead>
+        <tbody>
+          <tr><td>작업 스크립트 읽기</td><td>거부</td></tr>
+          <tr><td>토큰이 든 <code>.env</code> 파일 읽기</td><td>거부</td></tr>
+          <tr><td>실행 결과 조작</td><td>거부</td></tr>
+          <tr><td>실행 중인 작업 중지</td><td>거부</td></tr>
+          <tr><td>다른 서비스 시작, 재시작</td><td>거부</td></tr>
+          <tr><td>임시 유닛을 만들어 root로 명령 실행</td><td>거부</td></tr>
+          <tr class="allowed"><td>등록된 작업 시작</td><td><mark>허용</mark></td></tr>
+        </tbody>
+      </table>
+      <div class="honest">
+        <h3>그래도 남는 위험</h3>
+        <p>공격자가 시작 요청을 남발해 서버 동작을 방해할 수는 있습니다. 또 Git 저장소의 스크립트를 root로 실행하도록 설정하면, 그 저장소에 push할 수 있는 사람은 사실상 서버의 root입니다. 그래서 작업은 기본적으로 일반 유저로 실행됩니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="install" id="install">
+    <div class="wrap">
+      <h2>설치하고 첫 작업 부르기</h2>
+      <p class="lead">Linux, systemd 255 이상, polkit, Rust가 필요합니다.</p>
+      <ol class="steps">
+        <li>
+          <h3>빌드하고 설치합니다</h3>
+          <p>전용 유저와 권한 규칙을 만들고, 토큰을 생성해 <code>/etc/runshellwithapi/.env</code>에 저장합니다.</p>
+          <div class="block"><pre><code>cargo build --release
+sudo bash packaging/install.sh</code></pre></div>
+        </li>
+        <li>
+          <h3>스크립트를 등록합니다</h3>
+          <p><code>/etc/runshellwithapi/jobs/haproxy.sh</code>를 만들고, 작업 유저가 읽기만 할 수 있게 합니다.</p>
+          <div class="block"><pre><code>sudo chown root:runshellwithapi-job \
+  /etc/runshellwithapi/jobs/haproxy.sh
+sudo chmod 0640 /etc/runshellwithapi/jobs/haproxy.sh</code></pre></div>
+        </li>
+        <li>
+          <h3>서비스를 켭니다</h3>
+          <p><code>.env</code>의 <code>JOBS</code>에 작업 이름이 있는지 확인하세요. 포트도 여기서 정합니다.</p>
+          <div class="block"><pre><code>sudo systemctl enable runshellwithapi
+sudo systemctl restart runshellwithapi</code></pre></div>
+        </li>
+        <li>
+          <h3>호출합니다</h3>
+          <p>시작되면 202, 이미 실행 중이면 409와 <code>is_running: true</code>가 돌아옵니다.</p>
+          <div class="block"><pre><code>curl -X POST -H "Authorization: Bearer $TOKEN" \
+  http://127.0.0.1:8080/jobs/haproxy</code></pre></div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="scope" id="scope">
+    <div class="wrap">
+      <h2>일부러 만들지 않은 기능</h2>
+      <dl>
+        <div><dt>명령어와 인자 전달</dt><dd>API로는 등록된 작업 이름만 부를 수 있습니다.</dd></div>
+        <div><dt>스크립트 출력 반환</dt><dd>성공 여부와 exit code만 알려줍니다. 로그는 서버의 <code>journalctl</code>에서 봅니다.</dd></div>
+        <div><dt>웹 UI와 데이터베이스</dt><dd>설정 파일 하나와 스크립트 폴더가 전부입니다.</dd></div>
+        <div><dt>TLS</dt><dd>기본으로 <code>127.0.0.1</code>에서만 받습니다. 밖에서 부르려면 VPN이나 HTTPS 프록시를 앞에 두세요.</dd></div>
+      </dl>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap">RunShellWithAPI. Rust와 Axum으로 만들었습니다.</div></footer>
+</body>
+</html>

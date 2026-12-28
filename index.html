@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RunShellWithAPI: run server scripts without handing over privileges</title>
+<meta name="description" content="Run predefined scripts on your server with one curl. The API server only asks systemd to start them. It cannot read or run them itself.">
+<meta name="theme-color" content="#edf1f2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23dfe6e7' d='M0 0h16v32H0z'/%3E%3Cpath fill='%230d3b30' d='M16 0h16v32H16z'/%3E%3Cpath fill='%23ffd02e' d='M7 13h18v6H7z'/%3E%3C/svg%3E">
+<link rel="alternate" hreflang="en" href="index.html">
+<link rel="alternate" hreflang="ko" href="ko/index.html">
+<link rel="stylesheet" href="style.css">
+<script src="demo.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="mark" href="#main">RunShellWithAPI</a>
+  <nav aria-label="Page sections">
+    <a href="#breach">Security</a>
+    <a href="#install">Install</a>
+    <a href="#scope">Scope</a>
+    <a href="ko/index.html" lang="ko" hreflang="ko">한국어</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="intro">
+    <h1>Run server scripts with curl. Keep the privileges out of&nbsp;reach.</h1>
+    <p>The API server can make one kind of request: <mark>start</mark>. It cannot read, change or run your scripts. systemd runs them, the way you set it up.</p>
+  </section>
+
+  <section class="demo" id="demo" data-state="idle" aria-label="Simulation of a job run">
+    <div class="side outside">
+      <h2>API server</h2>
+      <p class="who">User <code>runshellwithapi</code></p>
+      <div class="actions">
+        <button type="button" id="start">Start job</button>
+        <button type="button" id="status" class="quiet">Check status</button>
+      </div>
+      <pre class="wire"><code id="request">curl -X POST \
+  -H "Authorization: Bearer $TOKEN" \
+  http://127.0.0.1:8080/jobs/haproxy</code></pre>
+      <div aria-live="polite">
+        <p class="code" id="code">Press a button to see the response</p>
+        <pre class="wire"><code id="response">Try starting it again while it runs.</code></pre>
+      </div>
+    </div>
+    <div class="line" aria-hidden="true"><span class="signal">start</span></div>
+    <div class="side inside">
+      <h2>systemd</h2>
+      <p class="who">User <code>runshellwithapi-job</code></p>
+      <p class="unit"><span class="lamp"></span><span id="unit">Idle</span></p>
+      <ol class="script">
+        <li>git pull --ff-only</li>
+        <li>./scripts/validate.sh</li>
+        <li>bash ./scripts/install.sh</li>
+      </ol>
+      <p class="note">The API server cannot see any of this.</p>
+    </div>
+  </section>
+  <p class="caption">This simulation runs only in your browser. The responses have the same format as the real API.</p>
+
+  <section class="film" id="video">
+    <div class="wrap">
+      <h2>Watch it in 27 seconds</h2>
+      <video controls playsinline preload="none" width="1920" height="1080" poster="video/poster.en.jpg" src="video/intro.en.mp4" aria-label="Intro video: starting a job, a second start being refused, and what a hacked API server cannot do. No sound."></video>
+    </div>
+  </section>
+
+  <section class="breach" id="breach">
+    <div class="wrap">
+      <h2>We tested it as if the API server were already hacked</h2>
+      <p class="lead">The test runs its attacks as the API server’s own user. These are the results on Ubuntu 26.04 (systemd 259), with real systemd and polkit.</p>
+      <table>
+        <thead><tr><th scope="col">What the attacker tried</th><th scope="col">Result</th></tr></thead>
+        <tbody>
+          <tr><td>Read a job script</td><td>Denied</td></tr>
+          <tr><td>Read the <code>.env</code> file that holds the token</td><td>Denied</td></tr>
+          <tr><td>Tamper with a job result</td><td>Denied</td></tr>
+          <tr><td>Stop a running job</td><td>Denied</td></tr>
+          <tr><td>Start or restart another service</td><td>Denied</td></tr>
+          <tr><td>Run a command as root through a transient unit</td><td>Denied</td></tr>
+          <tr class="allowed"><td>Start a registered job</td><td><mark>Allowed</mark></td></tr>
+        </tbody>
+      </table>
+      <div class="honest">
+        <h3>What can still go wrong</h3>
+        <p>An attacker could still flood systemd with start requests and disrupt the server. And if you set a job to run a Git repository’s script as root, anyone who can push to that repository is effectively root on your server. That is why jobs run as an ordinary user by default.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="install" id="install">
+    <div class="wrap">
+      <h2>Install it and call your first job</h2>
+      <p class="lead">You need Linux, systemd 255 or newer, polkit and Rust.</p>
+      <ol class="steps">
+        <li>
+          <h3>Build and install</h3>
+          <p>This creates the dedicated users and the permission rule, then generates a token in <code>/etc/runshellwithapi/.env</code>.</p>
+          <div class="block"><pre><code>cargo build --release
+sudo bash packaging/install.sh</code></pre></div>
+        </li>
+        <li>
+          <h3>Add your script</h3>
+          <p>Create <code>/etc/runshellwithapi/jobs/haproxy.sh</code> and make it read-only for the job user.</p>
+          <div class="block"><pre><code>sudo chown root:runshellwithapi-job \
+  /etc/runshellwithapi/jobs/haproxy.sh
+sudo chmod 0640 /etc/runshellwithapi/jobs/haproxy.sh</code></pre></div>
+        </li>
+        <li>
+          <h3>Turn on the service</h3>
+          <p>Check that <code>JOBS</code> in <code>.env</code> lists the job. The port is set there too.</p>
+          <div class="block"><pre><code>sudo systemctl enable runshellwithapi
+sudo systemctl restart runshellwithapi</code></pre></div>
+        </li>
+        <li>
+          <h3>Call it</h3>
+          <p>You get 202 when it starts, or 409 with <code>is_running: true</code> if it is already running.</p>
+          <div class="block"><pre><code>curl -X POST -H "Authorization: Bearer $TOKEN" \
+  http://127.0.0.1:8080/jobs/haproxy</code></pre></div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="scope" id="scope">
+    <div class="wrap">
+      <h2>Left out on purpose</h2>
+      <dl>
+        <div><dt>Sending commands or arguments</dt><dd>The API accepts only the name of a registered job.</dd></div>
+        <div><dt>Returning script output</dt><dd>You get success or failure and the exit code. Logs stay on the server, in <code>journalctl</code>.</dd></div>
+        <div><dt>A web UI or a database</dt><dd>One settings file and one folder of scripts is all there is.</dd></div>
+        <div><dt>TLS</dt><dd>It listens only on <code>127.0.0.1</code> by default. To call it from outside, put a VPN or an HTTPS proxy in front.</dd></div>
+      </dl>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap">RunShellWithAPI. Built with Rust and Axum.</div></footer>
+</body>
+</html>

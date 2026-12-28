@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>render</title>
+<script type="module">
+import { draw, WIDTH, HEIGHT, FPS, DURATION, POSTER_AT } from "./scene.js";
+import { mp4 } from "./mp4.js";
+
+const query = new URLSearchParams(location.search);
+const language = query.get("lang");
+const send = (name, body) => fetch(`/out/${name}`, { method: "POST", body });
+
+try {
+  const canvas = new OffscreenCanvas(WIDTH, HEIGHT);
+  const ctx = canvas.getContext("2d", { alpha: false });
+  const still = async (t) => {
+    draw(ctx, t, language);
+    return canvas.convertToBlob({ type: "image/jpeg", quality: 0.88 });
+  };
+  if (query.get("stills")) {
+    for (const t of query.get("stills").split(",")) await send(`still.${language}.${t}.jpg`, await still(Number(t)));
+  } else {
+    const samples = [];
+    let description, colorSpace, failure;
+    const encoder = new VideoEncoder({
+      output(chunk, meta) {
+        if (meta?.decoderConfig?.description) {
+          const d = meta.decoderConfig.description;
+          description = new Uint8Array(d.buffer ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d);
+          colorSpace = meta.decoderConfig.colorSpace;
+        }
+        const data = new Uint8Array(chunk.byteLength);
+        chunk.copyTo(data);
+        samples.push({ data, key: chunk.type === "key" });
+      },
+      error(e) { failure = e; },
+    });
+    const base = { width: WIDTH, height: HEIGHT, framerate: FPS, bitrate: 3_500_000, avc: { format: "avc" } };
+    let config;
+    for (const codec of ["avc1.640028", "avc1.4d0028", "avc1.42e028"]) {
+      const c = { ...base, codec };
+      if ((await VideoEncoder.isConfigSupported(c)).supported) { config = c; break; }
+    }
+    if (!config) throw new Error("this Chrome cannot encode H.264");
+    encoder.configure(config);
+    const total = DURATION * FPS;
+    for (let i = 0; i < total; i++) {
+      draw(ctx, i / FPS, language);
+      const frame = new VideoFrame(canvas, { timestamp: (i * 1e6) / FPS, duration: 1e6 / FPS });
+      encoder.encode(frame, { keyFrame: i % (FPS * 2) === 0 });
+      frame.close();
+      while (encoder.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 2));
+      if (failure) throw failure;
+    }
+    await encoder.flush();
+    if (samples.length !== total) throw new Error(`encoded ${samples.length} of ${total} frames`);
+    await send(`intro.${language}.mp4`, mp4({ width: WIDTH, height: HEIGHT, fps: FPS, samples, description, colorSpace }));
+    await send(`poster.${language}.jpg`, await still(POSTER_AT));
+    console.log(config.codec);
+  }
+  await send("done", "");
+} catch (e) {
+  await send("error", String(e.stack ?? e));
+}
+</script>
